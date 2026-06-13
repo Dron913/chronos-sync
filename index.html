@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronos Sync — Premium Appointment Architecture</title>
+  <meta name="description" content="Chronos Sync is a premium appointment booking system for healthcare, executive coaching, and tech consulting professionals." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            canvas: "#F8FAFC",
+            ink: "#0F172A",
+            line: "#E2E8F0",
+            sub: "#64748B",
+            teal: {
+              50: "#F0FDFA",
+              500: "#0D9488",
+              600: "#0F766E",
+              700: "#115E59",
+            },
+          },
+          fontFamily: {
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body { font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+    .font-tab { font-variant-numeric: tabular-nums; }
+    .micro { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+    .hairline { border-color: #E2E8F0; }
+    .scroll-thin::-webkit-scrollbar { width: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+    .scroll-thin::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+    .focus-ring:focus { outline: none; box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15); border-color: #0D9488; }
+    .slot-pill { transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .slot-pill:hover:not(.booked):not(.selected) { border-color: #0D9488; color: #0D9488; }
+    .fade-in { animation: fadeIn 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-up { animation: slideUp 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+    .log-enter { animation: logIn 200ms ease-out; }
+    @keyframes logIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: translateX(0); } }
+    .blink-dot { animation: blink 1s ease-in-out infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .pulse-dot { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .spin { animation: spin 600ms linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased min-h-screen">
+
+<div class="max-w-[1440px] mx-auto p-5 min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="flex items-center justify-between mb-5 shrink-0 bg-white border hairline rounded-lg px-5 py-3">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-md bg-ink text-white flex items-center justify-center">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4l3 3" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-[15px] font-semibold tracking-tight">Chronos Sync</div>
+        <div class="text-[10.5px] text-sub font-mono">Premium Appointment Architecture</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 text-[12px]">
+      <span class="flex items-center gap-1.5 text-sub">
+        <span class="w-1.5 h-1.5 rounded-full bg-teal-500 pulse-dot"></span>
+        <span id="headerDate" class="font-medium text-ink"></span>
+      </span>
+      <div class="h-5 w-px bg-line"></div>
+      <span class="font-mono text-sub">v1.4.0</span>
+    </div>
+  </header>
+
+  <div class="flex gap-5 flex-1 min-h-0">
+    <!-- ============================================================= -->
+    <!-- LEFT COLUMN: Industry Selector + Consultant Cards                -->
+    <!-- ============================================================= -->
+    <div class="w-[280px] shrink-0 flex flex-col gap-4">
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-4 py-3 border-b hairline">
+          <div class="text-[13px] font-semibold">Practice Area</div>
+          <div class="text-[10.5px] text-sub mt-0.5">Select your industry to match with consultants</div>
+        </div>
+        <div class="p-3 flex flex-col gap-1.5">
+          <button onclick="switchIndustry('healthcare')" data-industry="healthcare" class="industry-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-[12.5px] font-medium transition-all duration-200 border border-transparent">
+            <div class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center text-[13px]">??</div>
+            <span>Healthcare</span>
+          </button>
+          <button onclick="switchIndustry('coaching')" data-industry="coaching" class="industry-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-[12.5px] font-medium transition-all duration-200 border border-transparent">
+            <div class="w-7 h-7 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center text-[13px]">??</div>
+            <span>Executive Coaching</span>
+          </button>
+          <button onclick="switchIndustry('consulting')" data-industry="consulting" class="industry-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-[12.5px] font-medium transition-all duration-200 border border-transparent">
+            <div class="w-7 h-7 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center text-[13px]">??</div>
+            <span>Tech Consulting</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white border hairline rounded-lg flex-1">
+        <div class="px-4 py-3 border-b hairline">
+          <div class="text-[13px] font-semibold">Consultant Profile</div>
+          <div class="text-[10.5px] text-sub mt-0.5">Currently selected practitioner</div>
+        </div>
+        <div id="profilePane" class="p-4"></div>
+      </div>
+
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-4 py-3 border-b hairline">
+          <div class="text-[13px] font-semibold">Availability Summary</div>
+          <div class="text-[10.5px] text-sub mt-0.5">Slots remaining today</div>
+        </div>
+        <div class="p-4 text-[12.5px]">
+          <div class="flex items-center justify-between py-1.5"><span class="text-sub">Total slots</span><span class="font-mono font-medium" id="totalSlots">8</span></div>
+          <div class="flex items-center justify-between py-1.5"><span class="text-sub">Available</span><span class="font-mono font-medium text-emerald-700" id="availableSlots">8</span></div>
+          <div class="flex items-center justify-between py-1.5"><span class="text-sub">Booked</span><span class="font-mono font-medium text-amber-700" id="bookedSlots">0</span></div>
+          <div class="mt-3 pt-3 border-t hairline flex items-center justify-between"><span class="text-sub">Your selection</span><span id="selectionDisplay" class="font-mono text-teal-600 font-semibold">�</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- CENTER COLUMN: Calendar Grid + Time Slots + Form                -->
+    <!-- ============================================================= -->
+    <div class="flex-1 flex flex-col gap-4 min-w-0">
+      <!-- Calendar Header + Grid -->
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-5 py-3.5 border-b hairline flex items-center justify-between">
+          <div>
+            <div class="text-[13.5px] font-semibold" id="calendarTitle">June 2026</div>
+            <div class="text-[11px] text-sub mt-0.5">Select a date and time slot to schedule your appointment</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button class="w-7 h-7 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-500 transition-all duration-200">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button class="w-7 h-7 rounded-md hover:bg-slate-100 flex items-center justify-center text-slate-500 transition-all duration-200">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="p-5">
+          <!-- Day-of-week headers -->
+          <div class="grid grid-cols-7 mb-2">
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Mon</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Tue</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Wed</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Thu</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Fri</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Sat</div>
+            <div class="text-center text-[11px] font-semibold uppercase tracking-wider text-sub py-1">Sun</div>
+          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+      </div>
+
+      <!-- Time Slot Matrix -->
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-5 py-3.5 border-b hairline flex items-center justify-between">
+          <div>
+            <div class="text-[13.5px] font-semibold">Available Time Slots</div>
+            <div class="text-[11px] text-sub mt-0.5">Choose a session duration � <span id="slotDateLabel">Select a date first</span></div>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200" id="slotCountLabel">8 slots</span>
+        </div>
+        <div id="slotGrid" class="p-5 grid grid-cols-4 gap-2.5"></div>
+      </div>
+
+      <!-- Customer Intake + Confirm -->
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-5 py-3.5 border-b hairline">
+          <div class="text-[13.5px] font-semibold">Confirm Your Reservation</div>
+          <div class="text-[11px] text-sub mt-0.5">Complete your booking details below</div>
+        </div>
+        <form id="bookingForm" onsubmit="return confirmBooking(event)" class="p-5">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-[11.5px] font-medium text-slate-700 mb-1">Full Name <span class="text-red-400">*</span></label>
+              <input id="bookName" type="text" required placeholder="e.g. Michael Torres"
+                class="focus-ring w-full h-10 px-3 text-[13px] bg-white border hairline rounded-md transition-all duration-200 placeholder:text-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11.5px] font-medium text-slate-700 mb-1">Contact Email <span class="text-red-400">*</span></label>
+              <input id="bookEmail" type="email" required placeholder="e.g. michael@company.com"
+                class="focus-ring w-full h-10 px-3 text-[13px] bg-white border hairline rounded-md transition-all duration-200 placeholder:text-slate-400" />
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="block text-[11.5px] font-medium text-slate-700 mb-1">Booking Note</label>
+            <textarea id="bookNote" rows="2" placeholder="Brief context for the session�"
+              class="focus-ring w-full px-3 py-2 text-[13px] bg-white border hairline rounded-md transition-all duration-200 placeholder:text-slate-400 resize-none"></textarea>
+          </div>
+          <div class="mt-4 flex items-center gap-3">
+            <button type="submit" id="confirmBtn"
+              class="h-10 px-5 bg-ink hover:bg-slate-800 text-white text-[13px] font-medium rounded-md transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <path d="M22 4L12 14.01l-3-3" />
+              </svg>
+              <span id="confirmBtnText">Confirm Reservation Pipeline</span>
+            </button>
+            <span id="validationWarning" class="hidden text-[12px] text-rose-600 font-medium flex items-center gap-1">
+              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
+              <span>Please select a date and time slot first.</span>
+            </span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- RIGHT COLUMN: Booking Receipt + Action Log                      -->
+    <!-- ============================================================= -->
+    <div class="w-[320px] shrink-0 flex flex-col gap-4">
+      <!-- Booking Receipt Passport -->
+      <div class="bg-white border hairline rounded-lg">
+        <div class="px-4 py-3 border-b hairline flex items-center justify-between">
+          <div>
+            <div class="text-[13px] font-semibold">Booking Receipt</div>
+            <div class="text-[10.5px] text-sub mt-0.5">Confirmed appointment voucher</div>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200" id="receiptBadge">Awaiting</span>
+        </div>
+        <div id="receiptPane" class="p-4 flex items-center justify-center min-h-[200px]">
+          <div class="text-center text-slate-400">
+            <svg viewBox="0 0 24 24" class="w-10 h-10 mx-auto text-slate-300" fill="none" stroke="currentColor" stroke-width="1.2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6" />
+              <path d="M9 13h6M9 17h6" />
+            </svg>
+            <p class="mt-3 text-[12.5px] font-medium">No active booking</p>
+            <p class="mt-1 text-[11px] text-slate-400">Complete a reservation to generate your receipt.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-Time Action Log -->
+      <div class="bg-white border hairline rounded-lg flex-1 flex flex-col min-h-0">
+        <div class="px-4 py-3 border-b hairline flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <div>
+              <div class="text-[13px] font-semibold">Action Log</div>
+              <div class="text-[10.5px] text-sub mt-0.5">System execution transcript</div>
+            </div>
+            <span class="w-2 h-2 rounded-full bg-slate-300 blink-dot" id="logDot"></span>
+          </div>
+          <button onclick="clearActionLog()" class="text-[10.5px] text-slate-400 hover:text-rose-600 transition-colors duration-200 font-medium">Clear</button>
+        </div>
+        <div id="actionLog" class="flex-1 overflow-y-auto scroll-thin p-4 font-mono text-[11.5px] leading-relaxed space-y-2 bg-[#F8FAFC] rounded-b-lg">
+          <div class="flex items-start gap-2 text-slate-400">
+            <span class="shrink-0">�</span>
+            <span class="italic">Awaiting booking activity...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===================================================================
+  // CHRONOS SYNC BOOKING ENGINE
+  // ===================================================================
+
+  // -------------------------------------------------------------------
+  // INDUSTRY PROFILES DATABASE
+  // -------------------------------------------------------------------
+  var PROFILES = {
+    healthcare: {
+      name: "Dr. Elena Rostova",
+      title: "Neurologist � MD, PhD",
+      hospital: "Northwell Medical Center",
+      bio: "Specializing in cognitive neurology, migraine management, and neurodegenerative disorders. 14 years of clinical practice.",
+      avatarInitials: "ER",
+      avatarBg: "bg-emerald-50",
+      avatarFg: "text-emerald-700",
+      rating: 4.9,
+      reviews: 312,
+      nextAvailable: "Today, 11:30 AM",
+    },
+    coaching: {
+      name: "Marcus Vance",
+      title: "Executive Coach � PCC, ICF-MCC",
+      hospital: "Vance Leadership Group",
+      bio: "Former Fortune 50 COO turned executive coach. Specialises in C-suite transition, strategic decision-making, and high-performance team architecture.",
+      avatarInitials: "MV",
+      avatarBg: "bg-blue-50",
+      avatarFg: "text-blue-700",
+      rating: 4.8,
+      reviews: 189,
+      nextAvailable: "Today, 2:00 PM",
+    },
+    consulting: {
+      name: "Priya Anand",
+      title: "Enterprise Cloud Architect � AWS SA Pro",
+      hospital: "Anand & Partners Consulting",
+      bio: "Led cloud migration for 3 of the top 10 SaaS companies. Expertise in AWS, GCP, Kubernetes, and zero-trust infrastructure design.",
+      avatarInitials: "PA",
+      avatarBg: "bg-amber-50",
+      avatarFg: "text-amber-700",
+      rating: 4.7,
+      reviews: 256,
+      nextAvailable: "Tomorrow, 9:00 AM",
+    },
+  };
+
+  // -------------------------------------------------------------------
+  // STATE
+  // -------------------------------------------------------------------
+  var currentIndustry = "healthcare";
+  var selectedDate = null;
+  var selectedSlot = null;
+  var bookedSlots = {};
+  var actionLogs = [];
+  var isProcessing = false;
+
+  // -------------------------------------------------------------------
+  // DOM REFS
+  // -------------------------------------------------------------------
+  var profilePane = document.getElementById("profilePane");
+  var calendarGrid = document.getElementById("calendarGrid");
+  var calendarTitle = document.getElementById("calendarTitle");
+  var slotGrid = document.getElementById("slotGrid");
+  var slotDateLabel = document.getElementById("slotDateLabel");
+  var totalSlots = document.getElementById("totalSlots");
+  var availableSlots = document.getElementById("availableSlots");
+  var bookedSlotsEl = document.getElementById("bookedSlots");
+  var selectionDisplay = document.getElementById("selectionDisplay");
+  var slotCountLabel = document.getElementById("slotCountLabel");
+  var confirmBtn = document.getElementById("confirmBtn");
+  var confirmBtnText = document.getElementById("confirmBtnText");
+  var validationWarning = document.getElementById("validationWarning");
+  var bookName = document.getElementById("bookName");
+  var bookEmail = document.getElementById("bookEmail");
+  var bookNote = document.getElementById("bookNote");
+  var receiptPane = document.getElementById("receiptPane");
+  var receiptBadge = document.getElementById("receiptBadge");
+  var actionLog = document.getElementById("actionLog");
+  var logDot = document.getElementById("logDot");
+  var headerDate = document.getElementById("headerDate");
+
+  // -------------------------------------------------------------------
+  // TIME SLOTS DATABASE
+  // -------------------------------------------------------------------
+  var TIME_SLOTS = [
+    { label: "09:00 AM", value: "09:00", display: "09:00 AM" },
+    { label: "09:30 AM", value: "09:30", display: "09:30 AM" },
+    { label: "10:00 AM", value: "10:00", display: "10:00 AM" },
+    { label: "10:30 AM", value: "10:30", display: "10:30 AM" },
+    { label: "11:00 AM", value: "11:00", display: "11:00 AM" },
+    { label: "11:30 AM", value: "11:30", display: "11:30 AM" },
+    { label: "02:00 PM", value: "14:00", display: "02:00 PM" },
+    { label: "02:30 PM", value: "14:30", display: "02:30 PM" },
+    { label: "03:00 PM", value: "15:00", display: "03:00 PM" },
+    { label: "03:30 PM", value: "15:30", display: "03:30 PM" },
+    { label: "04:00 PM", value: "16:00", display: "04:00 PM" },
+    { label: "04:30 PM", value: "16:30", display: "04:30 PM" },
+  ];
+
+  var SHORT_SLOTS = [
+    { label: "09:00 AM", value: "09:00", display: "09:00 AM" },
+    { label: "10:00 AM", value: "10:00", display: "10:00 AM" },
+    { label: "11:00 AM", value: "11:00", display: "11:00 AM" },
+    { label: "11:30 AM", value: "11:30", display: "11:30 AM" },
+    { label: "02:00 PM", value: "14:00", display: "02:00 PM" },
+    { label: "03:00 PM", value: "15:00", display: "03:00 PM" },
+    { label: "04:00 PM", value: "16:00", display: "04:00 PM" },
+    { label: "04:30 PM", value: "16:30", display: "04:30 PM" },
+  ];
+
+  // -------------------------------------------------------------------
+  // UTILITY
+  // -------------------------------------------------------------------
+  function ts() {
+    var d = new Date();
+    return d.toLocaleTimeString("en-IN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function escapeHtml(str) {
+    if (!str) return "";
+    var d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function generateBookingId() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var id = "CS-";
+    for (var i = 0; i < 10; i++) id += chars.charAt(Math.floor(Math.random() * chars.length));
+    return id;
+  }
+
+  // -------------------------------------------------------------------
+  // ACTION LOG
+  // -------------------------------------------------------------------
+  function pushActionLog(level, message) {
+    var empty = actionLog.querySelector(".italic");
+    if (empty) empty.remove();
+
+    var color = level === "success" ? "text-emerald-700"
+      : level === "dispatch" ? "text-teal-600"
+      : level === "state" ? "text-blue-700"
+      : level === "warn" ? "text-amber-700"
+      : "text-slate-500";
+    var tag = level === "success" ? "SUCCESS"
+      : level === "dispatch" ? "DISPATCH"
+      : level === "state" ? "STATE"
+      : level === "warn" ? "WARN"
+      : "INFO";
+
+    var entry = document.createElement("div");
+    entry.className = "flex items-start gap-2 log-enter";
+    entry.innerHTML = [
+      '<span class="text-slate-400 shrink-0 font-mono">[' + ts() + ']</span>',
+      '<span class="' + color + '">[' + tag + ']</span>',
+      '<span class="text-slate-700">' + message + '</span>',
+    ].join(" ");
+    actionLog.appendChild(entry);
+    actionLog.scrollTop = actionLog.scrollHeight;
+    actionLogs.push({ ts: ts(), level, message });
+    logDot.className = "w-2 h-2 rounded-full bg-teal-500 blink-dot";
+    setTimeout(function() { logDot.className = "w-2 h-2 rounded-full bg-slate-300 blink-dot"; }, 1200);
+  }
+
+  function clearActionLog() {
+    actionLogs = [];
+    actionLog.innerHTML = [
+      '<div class="flex items-start gap-2 text-slate-400">',
+      '<span class="shrink-0">�</span>',
+      '<span class="italic">Log cleared.</span>',
+      '</div>',
+    ].join(" ");
+  }
+
+  // -------------------------------------------------------------------
+  // CALENDAR GENERATOR (June 2026)
+  // -------------------------------------------------------------------
+  function generateCalendar() {
+    calendarTitle.textContent = "June 2026";
+    var daysInMonth = 30;
+    var firstDay = 0; // June 1, 2026 is Monday (0 = Mon in our grid)
+
+    // Build array: leading blanks + day numbers
+    var cells = [];
+    for (var i = 0; i < firstDay; i++) cells.push(null);
+    for (var d = 1; d <= daysInMonth; d++) cells.push(d);
+
+    var today = 9; // mock "today" is June 9
+    calendarGrid.innerHTML = cells.map(function(day) {
+      if (day === null) return '<div></div>';
+      var isToday = day === today ? true : false;
+      var isPast = day < today;
+      var classes = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200";
+      if (isToday) classes += " bg-ink text-white";
+      else if (isPast) classes += " text-slate-300 cursor-not-allowed";
+      else classes += " text-slate-700 hover:bg-slate-100";
+      return '<div class="' + classes + '" data-day="' + day + '" onclick="selectDay(' + day + ')">' + day + '</div>';
+    }).join("");
+  }
+
+  // -------------------------------------------------------------------
+  // SELECT DAY
+  // -------------------------------------------------------------------
+  function selectDay(day) {
+    var today = 9;
+    if (day < today) return;
+    selectedDate = "June " + day + ", 2026";
+
+    // Highlight selected
+    var allCells = calendarGrid.querySelectorAll("[data-day]");
+    allCells.forEach(function(c) {
+      var d = parseInt(c.dataset.day);
+      if (d === day) {
+        if (d === 9) c.className = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200 bg-teal-500 text-white";
+        else c.className = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200 bg-teal-500 text-white";
+      } else if (d < today) {
+        c.className = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200 text-slate-300 cursor-not-allowed";
+      } else if (d === 9) {
+        c.className = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200 bg-ink text-white";
+      } else {
+        c.className = "h-9 rounded-md text-[12.5px] font-medium flex items-center justify-center cursor-pointer transition-all duration-200 text-slate-700 hover:bg-slate-100";
+      }
+    });
+
+    slotDateLabel.textContent = selectedDate;
+    selectedSlot = null;
+    renderSlots();
+    pushActionLog("state", "Calendar matrix opened for <span class=\"font-medium\">" + selectedDate + "</span>");
+  }
+
+  // -------------------------------------------------------------------
+  // RENDER SLOTS
+  // -------------------------------------------------------------------
+  function renderSlots() {
+    var slots = currentIndustry === "consulting" ? SHORT_SLOTS : TIME_SLOTS;
+    var dayKey = selectedDate || "none";
+
+    slotGrid.innerHTML = slots.map(function(s) {
+      var slotKey = dayKey + ":" + s.value;
+      var isBooked = bookedSlots[slotKey];
+      var isSelected = selectedSlot === s.value && !isBooked;
+
+      var classes = "slot-pill h-9 px-3 rounded-md text-[12px] font-medium border flex items-center justify-center transition-all duration-200";
+      if (isBooked) {
+        classes += " bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed booked";
+      } else if (isSelected) {
+        classes += " bg-teal-500 text-white border-teal-500 selected";
+      } else {
+        classes += " bg-white text-slate-700 border-line hover:border-teal-500 hover:text-teal-600 cursor-pointer";
+      }
+
+      return '<button type="button" class="' + classes + '" data-slot="' + s.value + '" onclick="selectSlot(\'' + s.value + '\')"' + (isBooked ? ' disabled' : '') + '>' + s.display + '</button>';
+    }).join("");
+
+    updateAvailabilityStats(slots);
+    updateSelectionDisplay();
+  }
+
+  // -------------------------------------------------------------------
+  // SELECT SLOT
+  // -------------------------------------------------------------------
+  function selectSlot(value) {
+    if (isProcessing) return;
+    selectedSlot = value;
+    renderSlots();
+    var slot = TIME_SLOTS.concat(SHORT_SLOTS).find(function(s) { return s.value === value; });
+    if (slot) {
+      selectionDisplay.textContent = slot.display;
+      validationWarning.classList.add("hidden");
+      pushActionLog("info", "Time slot selected :: <span class=\"font-medium\">" + slot.display + "</span> on " + (selectedDate || "�"));
+    }
+  }
+
+  // -------------------------------------------------------------------
+  // UPDATE AVAILABILITY
+  // -------------------------------------------------------------------
+  function updateAvailabilityStats(slots) {
+    var dayKey = selectedDate || "none";
+    var total = slots.length;
+    var booked = slots.filter(function(s) { return bookedSlots[dayKey + ":" + s.value]; }).length;
+    var avail = total - booked;
+    totalSlots.textContent = total;
+    availableSlots.textContent = avail;
+    bookedSlotsEl.textContent = booked;
+    slotCountLabel.textContent = avail + " slots";
+    if (avail === 0) slotCountLabel.className = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200";
+    else slotCountLabel.className = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200";
+  }
+
+  function updateSelectionDisplay() {
+    if (!selectedSlot) {
+      selectionDisplay.textContent = "�";
+      return;
+    }
+    var allSlots = TIME_SLOTS.concat(SHORT_SLOTS);
+    var s = allSlots.find(function(s) { return s.value === selectedSlot; });
+    if (s) selectionDisplay.textContent = s.display;
+  }
+
+  // -------------------------------------------------------------------
+  // INDUSTRY SWITCHING
+  // -------------------------------------------------------------------
+  function switchIndustry(id) {
+    if (isProcessing) return;
+    currentIndustry = id;
+    selectedSlot = null;
+    selectionDisplay.textContent = "�";
+
+    document.querySelectorAll(".industry-btn").forEach(function(b) {
+      b.classList.remove("bg-teal-50", "border-teal-200", "text-teal-700");
+      b.classList.add("text-slate-700", "hover:bg-slate-50");
+    });
+    var active = document.querySelector("[data-industry='" + id + "']");
+    active.classList.remove("text-slate-700", "hover:bg-slate-50");
+    active.classList.add("bg-teal-50", "border-teal-200", "text-teal-700");
+
+    renderProfile(id);
+    renderSlots();
+    pushActionLog("state", "Industry switched to <span class=\"font-medium\">" + id.charAt(0).toUpperCase() + id.slice(1) + "</span>");
+  }
+
+  function renderProfile(id) {
+    var p = PROFILES[id];
+    var ratingStars = "";
+    var fullStars = Math.floor(p.rating);
+    for (var i = 0; i < 5; i++) {
+      if (i < fullStars) ratingStars += '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-amber-500 inline" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+      else ratingStars += '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-slate-300 inline" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+    }
+
+    profilePane.innerHTML = [
+      '<div class="flex flex-col items-center text-center fade-in">',
+      '<div class="w-16 h-16 rounded-full ' + p.avatarBg + ' ' + p.avatarFg + ' flex items-center justify-center text-[18px] font-semibold">' + p.avatarInitials + '</div>',
+      '<div class="mt-3 text-[15px] font-semibold">' + p.name + '</div>',
+      '<div class="text-[11.5px] text-sub">' + p.title + '</div>',
+      '<div class="mt-1 text-[11px] font-mono text-slate-400">' + p.hospital + '</div>',
+      '<div class="mt-3 flex items-center gap-1.5 text-[12px]"><span class="flex gap-0.5">' + ratingStars + '</span><span class="font-medium text-slate-700">' + p.rating + '</span><span class="text-slate-400">(' + p.reviews + ' reviews)</span></div>',
+      '<div class="mt-3 text-[12px] text-slate-600 leading-relaxed">' + p.bio + '</div>',
+      '<div class="mt-4 pt-3 border-t hairline w-full">',
+      '<div class="flex items-center justify-between text-[12px]"><span class="text-sub">Next available</span><span class="font-mono font-medium text-emerald-700">' + p.nextAvailable + '</span></div>',
+      '</div>',
+      '</div>',
+    ].join("");
+  }
+
+  // -------------------------------------------------------------------
+  // CONFIRM BOOKING
+  // -------------------------------------------------------------------
+  function confirmBooking(e) {
+    e.preventDefault();
+    if (isProcessing) return false;
+
+    if (!selectedDate || !selectedSlot) {
+      validationWarning.classList.remove("hidden");
+      return false;
+    }
+    validationWarning.classList.add("hidden");
+
+    var name = bookName.value.trim();
+    var email = bookEmail.value.trim();
+    if (!name || !email) {
+      validationWarning.textContent = "Please fill in your name and email.";
+      validationWarning.classList.remove("hidden");
+      return false;
+    }
+
+    isProcessing = true;
+    confirmBtn.disabled = true;
+    confirmBtnText.textContent = "Verifying availability...";
+    pushActionLog("state", "Reservation pipeline initiated for <span class=\"font-medium\">" + escapeHtml(name) + "</span>");
+
+    // Stage 1: Verifying (after 350ms)
+    setTimeout(function() {
+      confirmBtnText.textContent = "Securing slot...";
+      pushActionLog("state", "Calendar matrix locked for user :: <span class=\"font-medium\">" + escapeHtml(name) + "</span>");
+      pushActionLog("info", "Slot conflict check :: <span class=\"font-medium text-emerald-700\">passed</span>");
+
+      // Stage 2: Securing (after 700ms)
+      setTimeout(function() {
+        confirmBtnText.textContent = "Generating confirmation...";
+        var bookingId = generateBookingId();
+        pushActionLog("dispatch", "Confirmation payload generated :: booking_id <span class=\"font-medium\">' + bookingId + '</span>");
+
+        var allSlots = currentIndustry === "consulting" ? SHORT_SLOTS : TIME_SLOTS;
+        var slotObj = allSlots.find(function(s) { return s.value === selectedSlot; });
+        var slotDisplay = slotObj ? slotObj.display : selectedSlot;
+        var slotKey = selectedDate + ":" + selectedSlot;
+
+        // Lock the slot
+        bookedSlots[slotKey] = true;
+
+        // Stage 3: Booked (after 1050ms from start = 350ms more)
+        setTimeout(function() {
+          isProcessing = false;
+          confirmBtn.disabled = false;
+          confirmBtnText.textContent = "Confirm Reservation Pipeline";
+
+          // Update UI
+          renderSlots();
+          pushActionLog("success", "Booking confirmed :: <span class=\"font-medium\">" + bookingId + "</span>");
+          pushActionLog("dispatch", "Confirmation payload dispatched to <span class=\"font-medium\">" + escapeHtml(email) + "</span>");
+          pushActionLog("state", "Slot locked :: <span class=\"font-medium\">" + slotDisplay + "</span> on " + selectedDate);
+
+          // Generate receipt
+          generateReceipt(name, email, bookingId, slotDisplay, selectedDate);
+
+        }, 350);
+      }, 350);
+    }, 350);
+
+    return false;
+  }
+
+  // -------------------------------------------------------------------
+  // RECEIPT GENERATION
+  // -------------------------------------------------------------------
+  function generateReceipt(name, email, bookingId, slot, date) {
+    var p = PROFILES[currentIndustry];
+
+    receiptBadge.textContent = "Confirmed";
+    receiptBadge.className = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200";
+
+    receiptPane.innerHTML = [
+      '<div class="slide-up">',
+      '<div class="flex items-center gap-3 mb-4 pb-3 border-b hairline">',
+      '<div class="w-12 h-12 rounded-full ' + p.avatarBg + ' ' + p.avatarFg + ' flex items-center justify-center text-[14px] font-semibold">' + p.avatarInitials + '</div>',
+      '<div class="flex-1">',
+      '<div class="text-[13px] font-semibold">' + p.name + '</div>',
+      '<div class="text-[11px] text-sub">' + p.title + '</div>',
+      '</div>',
+      '<svg viewBox="0 0 24 24" class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M9 12l2 2 4-4" /></svg>',
+      '</div>',
+      '<div class="space-y-2 text-[12px]">',
+      '<div class="flex items-center justify-between"><span class="text-sub">Client</span><span class="font-medium text-ink">' + escapeHtml(name) + '</span></div>',
+      '<div class="flex items-center justify-between"><span class="text-sub">Contact</span><span class="font-mono text-[11.5px] text-ink">' + escapeHtml(email) + '</span></div>',
+      '<div class="flex items-center justify-between"><span class="text-sub">Date</span><span class="font-medium text-ink">' + date + '</span></div>',
+      '<div class="flex items-center justify-between"><span class="text-sub">Time</span><span class="font-mono font-medium text-teal-600">' + slot + '</span></div>',
+      '<div class="flex items-center justify-between"><span class="text-sub">Booking ID</span><span class="font-mono text-[11px] text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded border hairline">' + bookingId + '</span></div>',
+      '<div class="flex items-center justify-between"><span class="text-sub">Industry</span><span class="text-slate-700">' + currentIndustry.charAt(0).toUpperCase() + currentIndustry.slice(1) + '</span></div>',
+      '</div>',
+      '<div class="mt-4 pt-3 border-t hairline text-center">',
+      '<div class="text-[10px] font-mono text-slate-400 tracking-wider uppercase">Booking Reference � Verified</div>',
+      '<div class="mt-1 text-[10px] text-slate-400">A confirmation email has been dispatched to ' + escapeHtml(email) + '</div>',
+      '</div>',
+      '</div>',
+    ].join("");
+  }
+
+  // -------------------------------------------------------------------
+  // INIT
+  // -------------------------------------------------------------------
+  document.addEventListener("DOMContentLoaded", function() {
+    // Set header date
+    var now = new Date();
+    headerDate.textContent = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+    // Default to healthcare
+    generateCalendar();
+    renderProfile("healthcare");
+    switchIndustry("healthcare");
+    selectDay(9); // select June 9 by default
+
+    // Add initial log entry
+    var initialMsg = "System initialised :: " + PROFILES[currentIndustry].name + " loaded";
+    var empty = actionLog.querySelector(".italic");
+    if (empty) empty.remove();
+    var entry = document.createElement("div");
+    entry.className = "flex items-start gap-2 log-enter";
+    entry.innerHTML = '<span class="text-slate-400 shrink-0 font-mono">[' + ts() + ']</span><span class="text-teal-600">[STATE]</span><span class="text-slate-700">' + initialMsg + '</span>';
+    actionLog.appendChild(entry);
+  });
+</script>
+</body>
+</html>
